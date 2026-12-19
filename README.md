@@ -4,6 +4,15 @@
 
 Local MCP servers for controlling Windows desktop apps and your signed-in Chrome browser from Codex. Install only the tool you need, or use both together.
 
+## Speed vs. Codex's Built-in Tools
+
+Here's how long each tool took when GPT-6.3 Astra Medium was asked to research all of OpenAI's language models and compile the results in Google Sheets.
+
+| Codex built-in tool | Codex IO | Change in time |
+| --- | --- | ---: |
+| Chrome: 15m 20s | Chrome IO: 5m 32s | **-64%** |
+| Computer Use: 37m 37s | Computer IO: 8m 23s | **-78%** |
+
 Inspired by Codex's built-in Computer Use and Chrome extension, as well as Skydive.
 
 | Tool | What it does |
@@ -13,12 +22,12 @@ Inspired by Codex's built-in Computer Use and Chrome extension, as well as Skydi
 
 ## How It Saves Time
 
-If every “Processing…” screen goes back to the model for a decision, the app can finish before the model responds. Both tools can **run a sequence of actions and checks in one call** until the model needs to make another decision. For example, a single call can search a site, open the matching document, and verify the relevant passage.
+Both tools can **click, wait for the screen to change, and check the result in one call** until the model needs to make another decision. For example, a single call can search a site, open the matching document, and verify the relevant passage.
 
 - **Computer IO** reads button names and enabled states directly from Windows. For buttons rendered only as graphics, it can detect the moment a pixel changes color at a specified position. When checking the same window repeatedly, it reuses the capture session and reads only the needed pixels from the GPU or sends only the changed region to the model.
 - **Chrome IO** keeps background tabs rendering during clicks so it spends less time waiting for buttons to stop moving. It can read a passage as soon as it appears, without waiting for the whole page to load. Give it a list of URLs and it can read up to four tabs at once.
 
-Median times from 3 runs per approach on the same PC during development:
+These development tests compare call strategies. Times are medians from 3 runs per approach on the same PC:
 
 | Test task | Step-by-step calls | Single-call execution | Single-call + background tab refresh optimization |
 | --- | ---: | ---: | ---: |
