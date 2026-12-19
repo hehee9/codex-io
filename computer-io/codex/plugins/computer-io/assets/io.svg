@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Computer IO</title>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#087C70"/>
+  <path fill="#FFF" d="M32 24h64a8 8 0 0 1 8 8v32l-8-3V48H32v36h25l3 8H32a8 8 0 0 1-8-8V32a8 8 0 0 1 8-8Z"/>
+  <path d="M66 36h8m12-4 8 8m0-8-8 8" stroke="#087C70" stroke-width="5" stroke-linecap="round"/>
+  <path fill="#FFF" d="M56 56 107 73 90 80 107 97 97 107 80 90 73 107Z"/>
+</svg>

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Confirm deletion</title>
+<link rel="stylesheet" href="confirm.css">
+</head>
+<body>
+<main class="dialog" aria-labelledby="heading" aria-describedby="summary">
+  <header class="head">
+    <h1 id="heading">Checking items to delete</h1>
+    <p id="summary" class="summary" hidden></p>
+  </header>
+  <ul id="targets" class="targets" aria-label="Items to be deleted" aria-busy="true"></ul>
+  <footer class="actions">
+    <button type="button" id="cancel" class="btn cancel">Cancel</button>
+    <button type="button" id="approve" class="btn danger" disabled>Delete</button>
+  </footer>
+</main>
+<script src="confirm.js"></script>
+</body>
+</html>

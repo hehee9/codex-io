@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "computer-io",
+  "version": "1.0.0",
+  "description": "Controls Windows apps with this PC's computer_io and checks button states or screen changes.",
+  "keywords": ["computer_io", "computerio", "컴퓨터 IO", "Windows"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Computer IO",
+        "shortDescription": "Control Windows apps and verify results",
+        "category": "Productivity",
+        "capabilities": ["Interactive", "Read"],
+        "logo": "./assets/io.svg",
+        "composerIcon": "./assets/io.svg"
+      }
+    }
+  }
+}

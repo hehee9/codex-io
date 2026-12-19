@@ -1,0 +1,93 @@
+/** @description Codex 스레드별 Chrome JavaScript 실행 도구와 턴 종료 훅을 제공하는 stdio MCP 서버 */
+
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import type { RequestMeta } from '@modelcontextprotocol/sdk/types.js';
+import { z } from 'zod';
+import { RuntimeThread } from './runtime-thread.js';
+
+const siteSearchInstructions = [
+  'To open or show a document given only a site and topic, first call `const tab = await cua.findOnSite({site:siteUrl,query,sessionName,keep:true})`.',
+  'Use a hostname or HTTP(S) URL, not a display name. Omit `keep` for temporary research tabs.',
+  'The call prints the result automatically. Only a verified and kept result emits `kept:true`; no separate marking is needed. On `review`, inspect the returned temporary tab.',
+  "Use a short session name in the user's language, starting with a relevant emoji.",
+].join(' ');
+const server = new McpServer({ name: 'chrome-io', version: '1.1.3' }, { instructions: siteSearchInstructions });
+const connection = Symbol('stdio');
+const threads = new Map<string | symbol, RuntimeThread>();
+const id = z.string().min(1);
+const turnMetadata = z.object({
+  thread_id: id.optional(), session_id: id.optional(), turn_id: id.optional(), parent_thread_id: id.nullish(),
+});
+
+/** @description 도구 인수가 아닌 Codex 요청 메타데이터에서 대화와 턴 식별 */
+function _identity(meta?: RequestMeta) {
+  const raw = meta?.['x-codex-turn-metadata'];
+  const turn = turnMetadata.parse(typeof raw === 'string' ? JSON.parse(raw) : raw ?? {});
+  const threadId = meta?.threadId ?? turn.thread_id ?? turn.session_id ?? meta?.sessionId;
+  return {
+    key: threadId === undefined ? connection : id.parse(threadId),
+    turnId: turn.turn_id,
+    parent: turn.parent_thread_id ?? undefined,
+  };
+}
+function _thread(meta?: RequestMeta) {
+  const { key, turnId, parent } = _identity(meta);
+  let thread = threads.get(key);
+  if (!thread) {
+    thread = new RuntimeThread(parent, typeof key === 'string' ? key : undefined);
+    threads.set(key, thread);
+  }
+  return { thread, turnId };
+}
+
+
+server.registerTool('js', {
+  description: [
+    'Persistent JavaScript environment for controlling Chrome.',
+    siteSearchInstructions,
+    'Keep the tab the user is viewing and interact within that tab. Work on independent tabs in parallel, and combine permitted actions and completion checks in a single call until the next decision or approval is needed.',
+    'Top-level await is supported. Use cua.getState() when you need a list of browsers and tabs. Use nodeRepl.write(value), await nodeRepl.emitImage(image), and await nodeRepl.emitAudio(dataUrl) to output results.',
+    'If you know which result element to verify, call await tab.goto(url, {waitUntil:"commit"}), then wait for that element in the same call and read only what you need to verify it. commit alone is not a completion criterion. waitUntil supports commit, domcontentloaded, and load, and defaults to load. Wait for known conditions using an element or URL.',
+    'If you need to inspect the screen repeatedly or it may change while you are reasoning, set clip to the result area and call await nodeRepl.watch({tab,clip,max_frames:1}) before interacting. The call returns after capturing the baseline.',
+    'If the returned status has delivery === "local", each changed JPEG is attached once to the current or next successful js result. After the action, await nodeRepl.waitForWatch() to include the first changed frame in that call if it arrives before the watch stops. Local delivery cannot interrupt inference.',
+    'With the optional live launcher or a connected live host, changed frames arrive as tool results even between calls. They may interrupt inference and resume it in the same conversation, preserving the tab, JavaScript state and watch without cancelling running tools. Verify the outcome before repeating input. Manual interruption ends the watch. End early with await nodeRepl.stopWatch().',
+  ].join(' '),
+  inputSchema: z.strictObject({
+    code: z.string(),
+    timeout_ms: z.int().positive().max(2_147_483_647).optional().describe('Maximum execution time in milliseconds (default: 30000)'),
+    title: z.string().optional().describe('Short description of the task in progress'),
+  }),
+}, ({ code, timeout_ms }, { _meta, signal }) => {
+  const { thread, turnId } = _thread(_meta);
+  return thread.run({ type: 'js', code, timeout_ms, meta: _meta }, turnId, signal);
+});
+server.registerTool('js_reset', {
+  description: 'Reset only the JavaScript environment, leaving open Chrome tabs and browser connections intact.',
+  inputSchema: z.strictObject({}),
+}, (_, { _meta, signal }) => {
+  const { thread, turnId } = _thread(_meta);
+  return thread.run({ type: 'js_reset' }, turnId, signal);
+});
+server.registerTool('turn_ended', {
+  description: 'For the Codex turn-end hook only. Cleans up temporary tabs and debugger connections used by the specified turn.',
+  inputSchema: z.strictObject({
+    session_id: id, turn_id: id, hook_event_name: z.enum(['Stop', 'Interrupt', 'SubagentStop']),
+  }),
+}, async ({ session_id, turn_id, hook_event_name }, { _meta }) => {
+  const target = threads.get(session_id);
+  if (!target) return { content: [] };
+  const sender = _identity(_meta);
+  const parentHook = hook_event_name === 'SubagentStop' && target.parentThreadId === sender.key;
+  if (sender.key !== connection && !parentHook &&
+      (sender.key !== session_id || (sender.turnId && sender.turnId !== turn_id))) return { content: [] };
+  await target.endTurn(turn_id, hook_event_name === 'Interrupt');
+  return { content: [] };
+});
+
+server.server.onclose = () => {
+  for (const thread of threads.values()) void thread.close().catch(error => console.error(error));
+  threads.clear();
+};
+process.stdin.once('end', () => void server.close());
+await server.connect(new StdioServerTransport());

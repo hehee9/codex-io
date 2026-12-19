@@ -1,0 +1,12 @@
+{
+  "name": "computer-io-local",
+  "interface": { "displayName": "Computer IO Local" },
+  "plugins": [
+    {
+      "name": "computer-io",
+      "source": { "source": "local", "path": "./plugins/computer-io" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Chrome IO",
+  "description": "Controls selected Chrome tabs through a local MCP server.",
+  "minimum_chrome_version": "137",
+  "version": "1.1.3",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA05RYv2iDFymovw2Uyc/NTHoEhsf//34ILmVva2e+B33ZjtlVfMuDf3CnKTSgzpWfautDUfKV83cDh2woHHlCdM8MvPWAayf3KVaHwRWzWO97Fvrc9kh8M62CNOA/kAods9nMCDzj1yTAf8wVj/lRaR03gD7msne60tkRhTXHQVm89j7LfofrjoRND0KKDeymtTiXVF8LLnmSwE2YndcMStxDWpOm3qC58Lo+/9CePp04o4NPdt9QRzu1YvvYhkqPr+ZC0RIQ9dp3qpMUSXCaza0/kTeJKbPDkVz7u6RHqPjR4mFNXbGVp0vITU36Zg2lO8TzhUB2DRC3Ks+JZyxRbQIDAQAB",
+  "permissions": ["debugger", "tabs", "tabGroups", "bookmarks", "history", "downloads", "nativeMessaging", "storage", "alarms", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "service.js" }
+}

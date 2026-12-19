@@ -1,0 +1,149 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1f1f1f;
+  --muted: #5f6368;
+  --line: #dadce0;
+  --card: #f6f7f9;
+  --danger: #c5221f;
+  --danger-hover: #a50e0e;
+  --on-danger: #ffffff;
+  --focus: #1a73e8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #202124;
+    --fg: #e8eaed;
+    --muted: #9aa0a6;
+    --line: #3c4043;
+    --card: #2a2b2e;
+    --danger: #f28b82;
+    --danger-hover: #f6aea9;
+    --on-danger: #202124;
+    --focus: #8ab4f8;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.45 "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 12px 14px;
+}
+
+.head h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.summary {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+/* 대상 목록만 스크롤되고 버튼 줄은 항상 보이게 둔다. */
+.targets {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.targets:empty { visibility: hidden; }
+
+.target {
+  min-width: 0;
+  padding: 7px 10px;
+}
+
+.target + .target { border-top: 1px solid var(--line); }
+
+.target .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.target .url,
+.target .meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.target .url { font-family: Consolas, "Cascadia Mono", monospace; }
+
+.target.missing .title {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.actions {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.cancel {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.cancel:hover:not(:disabled) { background: var(--card); }
+
+.danger {
+  border: 1px solid var(--danger);
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.danger:hover:not(:disabled) {
+  border-color: var(--danger-hover);
+  background: var(--danger-hover);
+}

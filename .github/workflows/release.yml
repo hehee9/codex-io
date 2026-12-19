@@ -1,0 +1,52 @@
+name: Attach Windows release asset
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-upload:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.14.0'
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: chrome-io/native/go.mod
+          cache-dependency-path: chrome-io/native/go.sum
+
+      - name: Build Chrome IO
+        working-directory: chrome-io
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        shell: pwsh
+
+      - name: Build Computer IO
+        working-directory: computer-io
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        shell: pwsh
+
+      - name: Package release
+        run: ./package-release.ps1
+        shell: pwsh
+
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$env:RELEASE_TAG" "dist/codex-io-windows-x64.zip"
+        shell: pwsh

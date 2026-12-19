@@ -1,0 +1,14 @@
+{
+  "name": "chrome-io-local",
+  "interface": {
+    "displayName": "Chrome IO Local"
+  },
+  "plugins": [
+    {
+      "name": "chrome-io",
+      "source": { "source": "local", "path": "./plugins/chrome-io" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}
