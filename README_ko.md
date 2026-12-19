@@ -117,6 +117,10 @@ pwsh -NoProfile -ExecutionPolicy RemoteSigned -File .\chrome-io\uninstall.ps1
 
 선택 사항으로 추가한 플러그인은 Codex에서 별도로 제거합니다.
 
+## 연락처
+
+gyugyum@gmail.com
+
 ## 라이선스
 
 [Apache License 2.0](LICENSE) | [제3자 소프트웨어 고지](THIRD_PARTY_NOTICES.md)

@@ -117,6 +117,10 @@ pwsh -NoProfile -ExecutionPolicy RemoteSigned -File .\chrome-io\uninstall.ps1
 
 Remove any optional plugins separately in Codex.
 
+## Contact
+
+gyugyum@gmail.com
+
 ## License
 
 [Apache License 2.0](LICENSE) | [Third-party notices](THIRD_PARTY_NOTICES.md)
