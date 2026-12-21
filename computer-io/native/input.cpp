@@ -246,8 +246,15 @@ void physicalInput(HWND hwnd, Operation op, Object const& args) {
         }
     }
     for (POINT point : hitTestPoints) _checkPointTarget(hwnd, point);
-    verifyWindow(args.GetNamedObject(L"window"));
-    if (GetForegroundWindow() != hwnd || IsIconic(hwnd)) {
+    Object window = args.GetNamedObject(L"window");
+    verifyWindow(window);
+    bool confirmedTaskbarClick = false;
+    if (op == L"click") {
+        if (auto kind = taskbarKind(hwnd)) {
+            confirmedTaskbarClick = hstring(kind) == window.GetNamedString(L"taskbar", L"");
+        }
+    }
+    if ((GetForegroundWindow() != hwnd && !confirmedTaskbarClick) || IsIconic(hwnd)) {
         throw Failure{L"BLOCKED", L"The target window is not in the foreground."};
     }
     if (op == L"type_text" || op == L"press_key") _checkFocus(hwnd);

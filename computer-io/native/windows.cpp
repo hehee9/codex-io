@@ -27,20 +27,34 @@ DWORD _windowPid(HWND hwnd) {
     return pid;
 }
 
-bool _usableWindow(HWND hwnd) {
+wchar_t const* _taskbarKindFromClass(wchar_t const* className) {
+    if (wcscmp(className, L"Shell_TrayWnd") == 0) return L"primary";
+    if (wcscmp(className, L"Shell_SecondaryTrayWnd") == 0) return L"secondary";
+    if (wcscmp(className, L"TopLevelWindowForOverflowXamlIsland") == 0 ||
+        wcscmp(className, L"NotifyIconOverflowWindow") == 0) return L"overflow";
+    return nullptr;
+}
+
+bool _usableWindow(HWND hwnd, bool includeTaskbar) {
     if (!IsWindowVisible(hwnd) || hwnd == GetShellWindow()) return false;
     DWORD cloaked = 0;
     if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) return false;
 
     wchar_t className[256]{};
     GetClassNameW(hwnd, className, static_cast<int>(std::size(className)));
-    if (wcscmp(className, L"Progman") == 0 || wcscmp(className, L"WorkerW") == 0 ||
-        wcscmp(className, L"Shell_TrayWnd") == 0 || wcscmp(className, L"Shell_SecondaryTrayWnd") == 0) return false;
+    if (wcscmp(className, L"Progman") == 0 || wcscmp(className, L"WorkerW") == 0) return false;
+    if (_taskbarKindFromClass(className)) return includeTaskbar && _windowPid(hwnd) != 0;
 
     auto style = static_cast<DWORD_PTR>(GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
     if ((style & WS_EX_TOOLWINDOW) && !(style & WS_EX_APPWINDOW) && !GetWindow(hwnd, GW_OWNER)) return false;
     return _windowPid(hwnd) != 0;
 }
+}
+
+wchar_t const* taskbarKind(HWND hwnd) {
+    wchar_t className[256]{};
+    GetClassNameW(hwnd, className, static_cast<int>(std::size(className)));
+    return _taskbarKindFromClass(className);
 }
 
 Object describeWindow(HWND hwnd) {
@@ -57,6 +71,7 @@ Object describeWindow(HWND hwnd) {
     result.Insert(L"pid", JsonValue::CreateNumberValue(pid));
     result.Insert(L"app", JsonValue::CreateStringValue(_appId(pid)));
     result.Insert(L"title", JsonValue::CreateStringValue(hstring(title)));
+    if (auto kind = taskbarKind(hwnd)) result.Insert(L"taskbar", JsonValue::CreateStringValue(kind));
     return result;
 }
 
@@ -82,16 +97,17 @@ RECT windowBounds(HWND hwnd) {
     return bounds;
 }
 
-JsonArray listWindows() {
+JsonArray listWindows(bool includeTaskbar) {
     JsonArray windows;
     struct Enumeration {
         JsonArray& windows;
+        bool includeTaskbar;
         std::exception_ptr error;
-    } enumeration{windows, {}};
+    } enumeration{windows, includeTaskbar, {}};
     BOOL completed = EnumWindows([](HWND hwnd, LPARAM param) -> BOOL {
         auto& state = *reinterpret_cast<Enumeration*>(param);
         try {
-            if (_usableWindow(hwnd)) state.windows.Append(describeWindow(hwnd));
+            if (_usableWindow(hwnd, state.includeTaskbar)) state.windows.Append(describeWindow(hwnd));
         } catch (Failure const& failure) {
             if (failure.code != L"NO_WINDOW") {
                 state.error = std::current_exception();

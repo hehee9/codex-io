@@ -1,4 +1,4 @@
-/** @description Computer IO 1.0의 공개 호출 규격. 모든 시간은 밀리초, 모든 좌표는 물리 픽셀이다. */
+/** @description Computer IO 1.1의 공개 호출 규격. 모든 시간은 밀리초, 모든 좌표는 물리 픽셀이다. */
 import type { DocumentResult } from '../../io-live/document-match.mjs';
 import type { WatchOptions, WatchStatus } from '../../io-live/watch.mjs';
 export type { WatchStatus };
@@ -10,7 +10,7 @@ export type ErrorCode = "INVALID_ARGUMENT" | "NO_WINDOW" | "AMBIGUOUS" | "NOT_FO
   | "STALE" | "NOT_READY" | "BLOCKED" | "UNSUPPORTED" | "TIMEOUT" | "INTERRUPTED"
   | "CAPTURE_FAILED" | "NATIVE_ERROR" | "JS_ERROR";
 export type Failure = { code: ErrorCode; message: string; operation: string; outcome: "none" | "unknown" };
-export type WindowRef = { id: number; app: string; pid: number; title: string };
+export type WindowRef = { id: number; app: string; pid: number; title: string; taskbar?: "primary" | "secondary" | "overflow" };
 export type SiteSearchInput = { site: string; query: string; window?: WindowRef; include_screenshot?: boolean };
 export type SiteSearchResult = DocumentResult & { window: WindowRef };
 export type App = { id: string; displayName: string; isRunning: boolean; windows: WindowRef[] };
@@ -43,6 +43,7 @@ export type SecondaryAction = "Expand" | "Collapse" | "Toggle" | "Select" | "Foc
 export interface ComputerIO {
   readonly target: "windows";
   list_windows(): Promise<WindowRef[]>;
+  list_windows(input: { include_taskbar: boolean }): Promise<WindowRef[]>;
   get_window(input: { id: number; app?: string }): Promise<WindowRef>;
   list_apps(): Promise<App[]>;
   launch_app(input: { app: string }): Promise<void>;

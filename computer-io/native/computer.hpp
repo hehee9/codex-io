@@ -28,9 +28,10 @@ struct Failure {
 
 // op와 args의 형식 및 기본값은 JS에서 검증한다. Windows 상태에 따른 판단은 실행기에서 한다.
 Object describeWindow(HWND hwnd);
+wchar_t const* taskbarKind(HWND hwnd);
 HWND verifyWindow(Object const& ref);
 RECT windowBounds(HWND hwnd);
-JsonArray listWindows();
+JsonArray listWindows(bool includeTaskbar = false);
 void activateWindow(HWND hwnd);
 JsonArray listApps();
 void launchApp(hstring const& app);

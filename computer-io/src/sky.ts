@@ -8,7 +8,8 @@ const _positiveId = z.number().int().safe().positive();
 const _int32 = z.number().int().min(-2147483648).max(2147483647);
 const _timeout = z.number().int().min(0).max(2147483647).default(5000);
 const _nonempty = z.string().min(1);
-const _window = z.strictObject({ id: _positiveId, app: z.string(), pid: _positiveId, title: z.string() });
+const _noInput = z.undefined();
+const _window = z.strictObject({ id: _positiveId, app: z.string(), pid: _positiveId, title: z.string(), taskbar: z.enum(['primary', 'secondary', 'overflow']).optional() });
 const _site = z.string().trim().min(1).transform((value, context) => {
   const domainWithPort = /^[^/?#]+:\d+(?:[/?#]|$)/.test(value);
   const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(value) && !domainWithPort;
@@ -53,9 +54,9 @@ const _waitForPixelsInput = z.strictObject({
   timeout_ms: _timeout,
 });
 const _schemas: Record<Operation, z.ZodType> = {
-  list_windows: z.undefined(),
+  list_windows: z.strictObject({ include_taskbar: z.boolean() }),
   get_window: z.strictObject({ id: _positiveId, app: _nonempty.optional() }),
-  list_apps: z.undefined(),
+  list_apps: _noInput,
   launch_app: z.strictObject({ app: _nonempty }),
   activate_window: z.strictObject(_inWindow),
   get_window_state: z.strictObject({ ..._inWindow, include_text: z.boolean().default(false), include_screenshot: z.boolean().default(true), region: _rectangle.optional(), emit: z.boolean().default(true) }),
@@ -94,9 +95,13 @@ export function createSky(invoke: Invoke, emitImage: (url: string) => Promise<vo
   const sky: Record<string, unknown> = { target: 'windows' };
   for (const operation of Object.keys(_schemas) as Operation[]) {
     sky[operation] = async (...args: unknown[]) => {
-      const noArgs = operation === 'list_windows' || operation === 'list_apps';
-      if (args.length !== (noArgs ? 0 : 1)) throw _invalidArgument(operation);
-      const result = _schemas[operation].safeParse(args[0]);
+      const noArgs = operation === 'list_apps';
+      const argumentCountIsValid = operation === 'list_windows'
+        ? args.length <= 1
+        : args.length === (noArgs ? 0 : 1);
+      if (!argumentCountIsValid) throw _invalidArgument(operation);
+      const inputSchema = operation === 'list_windows' && args.length === 0 ? _noInput : _schemas[operation];
+      const result = inputSchema.safeParse(args[0]);
       if (!result.success) throw _invalidArgument(operation);
       const parsed = (result.data ?? {}) as Record<string, unknown>;
       const { emit, ...nativeArgs } = parsed;

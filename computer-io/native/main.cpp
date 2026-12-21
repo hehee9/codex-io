@@ -31,7 +31,7 @@ private:
 };
 
 Value _dispatch(hstring const& op, Object const& args) {
-    if (op == L"list_windows") return listWindows();
+    if (op == L"list_windows") return listWindows(args.GetNamedBoolean(L"include_taskbar", false));
     if (op == L"list_apps") return listApps();
     if (op == L"launch_app") {
         launchApp(args.GetNamedString(L"app"));

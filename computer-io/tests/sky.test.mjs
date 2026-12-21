@@ -31,6 +31,36 @@ test('대기와 좌표 클릭의 기본값 및 반환값', async () => {
   assert.deepEqual(calls[1].args, { window, target: { role: 'button' }, state: 'visible', timeout_ms: 5000 });
 });
 
+test('작업 표시줄 창 검색 옵션 전달과 반환된 창 참조 재사용', async () => {
+  const calls = [];
+  const ordinaryWindow = { ...window, app: 'notepad' };
+  const shellWindows = [
+    { ...window, app: 'explorer', taskbar: 'primary' },
+    { ...window, id: 124, app: 'explorer', taskbar: 'secondary' },
+    { ...window, id: 125, app: 'explorer', taskbar: 'overflow' },
+  ];
+  const sky = createSky(async request => {
+    calls.push(request);
+    if (request.op === 'list_windows') {
+      return request.args.include_taskbar ? [ordinaryWindow, ...shellWindows] : [ordinaryWindow];
+    }
+    return { window: request.args.window, accessibility: null, screenshots: [] };
+  }, async () => {});
+  assert.deepEqual(await sky.list_windows(), [ordinaryWindow]);
+  const returnedShellWindows = await sky.list_windows({ include_taskbar: true });
+  assert.deepEqual(returnedShellWindows, [ordinaryWindow, ...shellWindows]);
+  assert.deepEqual(await sky.list_windows({ include_taskbar: false }), [ordinaryWindow]);
+  await sky.activate_window({ window: returnedShellWindows[1] });
+  await sky.get_window_state({ window: returnedShellWindows[3], emit: false });
+  assert.deepEqual(calls, [
+    { op: 'list_windows', args: {} },
+    { op: 'list_windows', args: { include_taskbar: true } },
+    { op: 'list_windows', args: { include_taskbar: false } },
+    { op: 'activate_window', args: { window: shellWindows[0] } },
+    { op: 'get_window_state', args: { window: shellWindows[2], include_text: false, include_screenshot: true } },
+  ]);
+});
+
 test('영역 스크린샷과 픽셀 읽기를 네이티브에 전달', async () => {
   const calls = [];
   const colors = [0x123456, 0x00ff00];
@@ -108,9 +138,14 @@ test('잘못된 인수는 네이티브 호출 전 실패', async () => {
   const sky = createSky(async () => { calls++; }, async () => {});
   const invalid = [
     () => sky.list_windows({}),
+    () => sky.list_windows(undefined),
+    () => sky.list_windows({ include_taskbar: 'yes' }),
+    () => sky.list_windows({ include_taskbar: true, extra: true }),
+    () => sky.list_windows({ include_taskbar: true }, {}),
     () => sky.list_apps(undefined),
     () => sky.get_window({ id: Number.MAX_SAFE_INTEGER + 1 }),
     () => sky.activate_window({ window: { ...window, extra: true } }),
+    () => sky.activate_window({ window: { ...window, taskbar: 'unknown' } }),
     () => sky.wait_for({ window, target: {} }),
     () => sky.wait_for({ window, target: { name: '' } }),
     () => sky.wait_for({ window, target: { name: 'a' }, timeout_ms: -1 }),
