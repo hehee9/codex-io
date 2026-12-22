@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "computer-io",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Controls Windows apps with this PC's computer_io and checks button states or screen changes.",
   "keywords": ["computer_io", "computerio", "컴퓨터 IO", "Windows"],
   "extensions": {

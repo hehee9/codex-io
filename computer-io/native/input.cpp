@@ -162,11 +162,13 @@ void _send(std::vector<INPUT> const& inputs) {
     if (!releases.empty()) SendInput(static_cast<UINT>(releases.size()), releases.data(), sizeof(INPUT));
     throw Failure{L"NATIVE_ERROR", L"Only part of the input was sent.", sent != 0};
 }
+
 }
 
-void physicalInput(HWND hwnd, Operation op, Object const& args) {
+void physicalInput(HWND hwnd, Operation op, Object const& args, HWND destination) {
     std::vector<INPUT> inputs;
     std::vector<POINT> hitTestPoints;
+    POINT destinationPoint{};
     WORD mainKey = 0;
     if (op == L"type_text") {
         std::wstring text(args.GetNamedString(L"text"));
@@ -208,16 +210,20 @@ void physicalInput(HWND hwnd, Operation op, Object const& args) {
             int toX = static_cast<int>(args.GetNamedNumber(L"to_x"));
             int toY = static_cast<int>(args.GetNamedNumber(L"to_y"));
             POINT from = _point(hwnd, bounds, fromX, fromY);
-            _point(hwnd, bounds, toX, toY);
+            RECT destinationBounds = destination == hwnd ? bounds : windowBounds(destination);
+            POINT to = _point(destination, destinationBounds, toX, toY);
+            destinationPoint = to;
             hitTestPoints.push_back(from);
             inputs.push_back(_move(from));
             inputs.push_back(_mouse(MOUSEEVENTF_LEFTDOWN));
-            int steps = std::max(1, (std::max(std::abs(toX - fromX), std::abs(toY - fromY)) + 9) / 10);
+            int steps = std::max(1L, (std::max(std::abs(to.x - from.x), std::abs(to.y - from.y)) + 9) / 10);
             for (int i = 1; i <= steps; ++i) {
-                int x = fromX + static_cast<int>(std::lround((toX - fromX) * (double)i / steps));
-                int y = fromY + static_cast<int>(std::lround((toY - fromY) * (double)i / steps));
-                POINT point = _point(hwnd, bounds, x, y);
-                hitTestPoints.push_back(point);
+                POINT point{from.x + static_cast<LONG>(std::lround((to.x - from.x) * (double)i / steps)),
+                            from.y + static_cast<LONG>(std::lround((to.y - from.y) * (double)i / steps))};
+                if (destination == hwnd) {
+                    _checkPointTarget(hwnd, point);
+                    hitTestPoints.push_back(point);
+                }
                 inputs.push_back(_move(point));
             }
             inputs.push_back(_mouse(MOUSEEVENTF_LEFTUP));
@@ -245,22 +251,30 @@ void physicalInput(HWND hwnd, Operation op, Object const& args) {
             }
         }
     }
-    for (POINT point : hitTestPoints) _checkPointTarget(hwnd, point);
     Object window = args.GetNamedObject(L"window");
     verifyWindow(window);
-    bool confirmedTaskbarClick = false;
-    if (op == L"click") {
+    if (op == L"drag" && args.HasKey(L"to_window")) verifyWindow(args.GetNamedObject(L"to_window"));
+    for (POINT point : hitTestPoints) _checkPointTarget(hwnd, point);
+    if (op == L"drag") _checkPointTarget(destination, destinationPoint);
+    bool confirmedTaskbarInput = false;
+    if (op == L"click" || op == L"drag") {
         if (auto kind = taskbarKind(hwnd)) {
-            confirmedTaskbarClick = hstring(kind) == window.GetNamedString(L"taskbar", L"");
+            confirmedTaskbarInput = hstring(kind) == window.GetNamedString(L"taskbar", L"");
         }
     }
-    if ((GetForegroundWindow() != hwnd && !confirmedTaskbarClick) || IsIconic(hwnd)) {
+    if ((GetForegroundWindow() != hwnd && !confirmedTaskbarInput) || IsIconic(hwnd)) {
         throw Failure{L"BLOCKED", L"The target window is not in the foreground."};
     }
     if (op == L"type_text" || op == L"press_key") _checkFocus(hwnd);
     _checkHeldInput(op != L"type_text" && op != L"press_key");
     if (mainKey && (GetAsyncKeyState(mainKey) & 0x8000))
         throw Failure{L"BLOCKED", L"The user is holding down that key."};
+    if (op == L"drag" && (destination != hwnd || confirmedTaskbarInput)) {
+        for (INPUT& input : inputs) {
+            if (input.type == INPUT_MOUSE && (input.mi.dwFlags & MOUSEEVENTF_MOVE))
+                input.mi.dwFlags |= MOUSEEVENTF_MOVE_NOCOALESCE;
+        }
+    }
     _send(inputs);
 }
 }

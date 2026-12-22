@@ -12,11 +12,11 @@ const siteSearchInstruction = [
   'Use the actual hostname or HTTP(S) URL for `domain`, not a display name, and the topic for `query`. Omit `include_screenshot` for text-only lookup. If given the exact document URL, open it directly.',
 ].join(' ');
 
-const server = new McpServer({ name: 'computer-io', version: '1.1.0' }, {
+const server = new McpServer({ name: 'computer-io', version: '1.2.0' }, {
   instructions: [
     siteSearchInstruction,
     'Use Computer IO by default when the user explicitly requests Windows UI control, including via an app mention. The user need not name the tool. Use js with the built-in sky API.',
-    'The site lookup selects and activates the window itself. Otherwise start with sky.list_windows() and activate the selected app window before physical input. For taskbar or tray clicks, use sky.list_windows({include_taskbar:true}) without activation. Batch verified actions in one call.',
+    'The site lookup selects and activates the window itself. Otherwise start with sky.list_windows() and activate the selected app window before physical input. For taskbar or tray clicks and icon drags, use sky.list_windows({include_taskbar:true}) without activation. Batch verified actions in one call.',
   ].join(' '),
 });
 const connection = Symbol('stdio');
@@ -51,7 +51,8 @@ server.registerTool('js', {
     'Persistent JavaScript, top-level await. sky and nodeRepl are ready. Site lookup activates the sole main Chrome window and uses Windows input and accessibility in a new tab. If several main Chrome windows are open, select one and pass its window record. Use a found result as evidence that the section is visible; inspect a review result before continuing. The new tab stays open.',
     'With include_screenshot:true, a found result emits a crop of the confirmed heading and body in the same call, separately from the JSON, which includes the current window title. From functions.exec, forward image blocks with image(c) and text blocks with text(c.text).',
     'For app windows, select the exact window object from await sky.list_windows() by app and title. Before physical input, await sky.activate_window({window}) yourself, then await sky.get_window_state({window}) for a fresh screenshot.',
-    'For taskbars, use await sky.list_windows({include_taskbar:true}) (default false) and filter by window.taskbar: "primary" or "secondary". After opening hidden icons, list again with the flag for "overflow". On these windows, use await sky.get_window_state({window}) and left- or right-click a visible window-relative point from the fresh screenshot without activation (mouse_button:"right" for right-click).',
+    'For taskbars, use await sky.list_windows({include_taskbar:true}) (default false) and filter by window.taskbar: "primary" or "secondary". After opening hidden icons, list again with the flag for "overflow". On these windows, use await sky.get_window_state({window}) without activation. Use visible window-relative points from the fresh screenshot to click (mouse_button:"right" for right-click) or drag icons.',
+    'Use await sky.drag({window,from_x,from_y,to_x,to_y,screenshotId}). For a drop in another window, add to_window and toScreenshotId. Keep the source in the foreground unless it is a confirmed taskbar window. Both endpoints must be visible, each relative to its own window.',
     'Use await sky.click({window,x,y}), sky.press_key({window,key}), sky.type_text({window,text}). Await each operation. For UI controls use sky.wait_for({window,target:{name}}) and sky.click({window,target:{name}}).',
     'When you know how to check the result, keep the input, any local wait for the expected state, and the relevant screenshot or UI result in the same js call. Prefer an observable control, pixel, or visual condition over a guessed fixed delay. For visual feedback, use sky.wait_for_change({window,after_id:image.id}) with the latest pre-input screenshot ID. A visual change is a cue to inspect the result, not proof of success. Inspect an uncertain outcome before repeating input.',
     'For repeated visual tasks, sample stable controls with await sky.read_pixels({window,points:[{x,y}]}) returning 0xRRGGBB numbers. Use sky.wait_for_pixels({window,points,match:colors=>boolean,timeout_ms}) to wait locally. Batch a verified loop through the next unknown state or approval, not one model call per action. Stop on user cancellation.',

@@ -209,6 +209,13 @@ internal sealed class FixtureForm : Form
         Controls.Add(twinTwo);
         Controls.Add(check);
 
+        Button source = new Button { Text = "Drag source", Location = new Point(146, 316), Size = run.Size };
+        Button target = new Button { Text = "Drop target", Location = new Point(272, 316), Size = run.Size };
+        source.Click += delegate { _showDragSurface(true); };
+        target.Click += delegate { _showDragSurface(false); };
+        Controls.Add(source);
+        Controls.Add(target);
+
         _runTimer.Interval = 750;
         _runTimer.Tick += delegate(object sender, EventArgs e)
         {
@@ -260,5 +267,41 @@ internal sealed class FixtureForm : Form
             _paintTimer.Dispose();
             _lifetimeTimer.Dispose();
         };
+    }
+
+    /** @description 작업 영역 중앙에 서로 붙어 있는 두 창으로 드래그 경로 한정 */
+    private void _showDragSurface(bool source)
+    {
+        Rectangle area = Screen.FromControl(this).WorkingArea;
+        int middle = area.Left + area.Width / 2;
+        Bounds = new Rectangle(source ? middle - 260 : middle, area.Top + area.Height / 2 - 100,
+            source ? 260 : 320, 200);
+        Label surface = new Label {
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Text = source ? "Ready to drag" : "Waiting for drop"
+        };
+        if (source)
+        {
+            surface.MouseDown += delegate(object sender, MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left)
+                    surface.DoDragDrop(Process.GetCurrentProcess().Id.ToString(), DragDropEffects.Copy);
+            };
+        }
+        else
+        {
+            surface.AllowDrop = true;
+            surface.DragEnter += delegate(object sender, DragEventArgs e)
+            {
+                if (e.Data.GetDataPresent(DataFormats.UnicodeText)) e.Effect = DragDropEffects.Copy;
+            };
+            surface.DragDrop += delegate(object sender, DragEventArgs e)
+            {
+                surface.Text = "Received " + e.Data.GetData(DataFormats.UnicodeText);
+            };
+        }
+        Controls.Add(surface);
+        surface.BringToFront();
     }
 }

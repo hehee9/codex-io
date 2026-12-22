@@ -55,26 +55,36 @@ Value _dispatch(hstring const& op, Object const& args) {
         InputLock lock;
         HWND hwnd = verifyWindow(args.GetNamedObject(L"window"));
         releaseCapture(hwnd);
+        HWND destination = hwnd;
+        if (op == L"drag" && args.HasKey(L"to_window")) {
+            destination = verifyWindow(args.GetNamedObject(L"to_window"));
+        }
         if (physical && args.HasKey(L"screenshotId")) {
             verifyScreenshot(hwnd, args.GetNamedString(L"screenshotId"));
         }
+        if (op == L"drag" && args.HasKey(L"toScreenshotId")) {
+            verifyScreenshot(destination, args.GetNamedString(L"toScreenshotId"));
+        }
+        auto invalidateInputState = [&] {
+            forgetElements(hwnd);
+            invalidateScreenshot(hwnd);
+            if (destination != hwnd) {
+                forgetElements(destination);
+                invalidateScreenshot(destination);
+            }
+        };
         try {
             if (activation) activateWindow(hwnd);
             else if (element) elementInput(hwnd, op, args);
-            else physicalInput(hwnd, op, args);
+            else physicalInput(hwnd, op, args, destination);
         } catch (Failure const& failure) {
-            if (failure.unknown) {
-                forgetElements(hwnd);
-                invalidateScreenshot(hwnd);
-            }
+            if (failure.unknown) invalidateInputState();
             throw;
         } catch (...) {
-            forgetElements(hwnd);
-            invalidateScreenshot(hwnd);
+            invalidateInputState();
             throw Failure{L"NATIVE_ERROR", L"An error occurred while processing input.", true};
         }
-        forgetElements(hwnd);
-        invalidateScreenshot(hwnd);
+        invalidateInputState();
         return JsonValue::CreateNullValue();
     }
 

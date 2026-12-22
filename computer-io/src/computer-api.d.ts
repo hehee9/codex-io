@@ -1,4 +1,4 @@
-/** @description Computer IO 1.1의 공개 호출 규격. 모든 시간은 밀리초, 모든 좌표는 물리 픽셀이다. */
+/** @description Computer IO 1.2의 공개 호출 규격. 모든 시간은 밀리초, 모든 좌표는 물리 픽셀이다. */
 import type { DocumentResult } from '../../io-live/document-match.mjs';
 import type { WatchOptions, WatchStatus } from '../../io-live/watch.mjs';
 export type { WatchStatus };
@@ -62,7 +62,10 @@ export interface ComputerIO {
   type_text(input: InWindow & { text: string }): Promise<void>;
   press_key(input: InWindow & { key: string }): Promise<void>;
   scroll(input: InWindow & Point & { scrollX: number; scrollY: number; screenshotId?: string }): Promise<void>;
-  drag(input: InWindow & { from_x: number; from_y: number; to_x: number; to_y: number; screenshotId?: string }): Promise<void>;
+  drag(input: InWindow & { from_x: number; from_y: number; to_x: number; to_y: number; screenshotId?: string } & (
+    | { to_window?: never; toScreenshotId?: never }
+    | { to_window: WindowRef; toScreenshotId?: string }
+  )): Promise<void>;
 }
 export interface ComputerGlobals {
   sky: ComputerIO;

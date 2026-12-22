@@ -31,6 +31,42 @@ test('대기와 좌표 클릭의 기본값 및 반환값', async () => {
   assert.deepEqual(calls[1].args, { window, target: { role: 'button' }, state: 'visible', timeout_ms: 5000 });
 });
 
+test('드래그는 출발 창, 목적 창과 각각의 스크린샷 식별자를 전달', async () => {
+  const calls = [];
+  const sourceWindow = { ...window, taskbar: 'primary' };
+  const destinationWindow = { ...window, id: 124, app: 'explorer', taskbar: 'overflow' };
+  const sky = createSky(async request => { calls.push(request); }, async () => {});
+  await sky.drag({ window, from_x: 1, from_y: 2, to_x: 3, to_y: 4, screenshotId: 'source-frame' });
+  await sky.drag({ window, from_x: 5, from_y: 6, to_x: 7, to_y: 8, to_window: window });
+  await sky.drag({
+    window: sourceWindow,
+    from_x: 9,
+    from_y: 10,
+    to_x: 11,
+    to_y: 12,
+    screenshotId: 'source-frame',
+    to_window: destinationWindow,
+    toScreenshotId: 'destination-frame',
+  });
+  assert.deepEqual(calls, [
+    { op: 'drag', args: { window, from_x: 1, from_y: 2, to_x: 3, to_y: 4, screenshotId: 'source-frame' } },
+    { op: 'drag', args: { window, from_x: 5, from_y: 6, to_x: 7, to_y: 8, to_window: window } },
+    {
+      op: 'drag',
+      args: {
+        window: sourceWindow,
+        from_x: 9,
+        from_y: 10,
+        to_x: 11,
+        to_y: 12,
+        screenshotId: 'source-frame',
+        to_window: destinationWindow,
+        toScreenshotId: 'destination-frame',
+      },
+    },
+  ]);
+});
+
 test('작업 표시줄 창 검색 옵션 전달과 반환된 창 참조 재사용', async () => {
   const calls = [];
   const ordinaryWindow = { ...window, app: 'notepad' };
@@ -161,6 +197,9 @@ test('잘못된 인수는 네이티브 호출 전 실패', async () => {
     () => sky.click({ window, element_index: 1, mouse_button: 'left' }),
     () => sky.click({ window, x: 2147483648, y: 0 }),
     () => sky.scroll({ window, x: 0, y: 0, scrollX: 0.5, scrollY: 0 }),
+    () => sky.drag({ window, from_x: 0, from_y: 0, to_x: 1, to_y: 1, toScreenshotId: 'destination-frame' }),
+    () => sky.drag({ window, from_x: 0, from_y: 0, to_x: 1, to_y: 1, to_window: window, toScreenshotId: '' }),
+    () => sky.drag({ window, from_x: 0, from_y: 0, to_x: 1, to_y: 1, to_window: { ...window, extra: true } }),
     () => sky.press_key({ window, key: '' }),
     () => sky.type_text({ window, text: 'x', extra: 1 }),
     () => sky.find_on_site(),

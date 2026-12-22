@@ -40,7 +40,7 @@ Object accessibility(HWND hwnd);
 Value waitFor(HWND hwnd, Object const& args);
 void elementInput(HWND hwnd, Operation op, Object const& args);
 void forgetElements(HWND hwnd);
-void physicalInput(HWND hwnd, Operation op, Object const& args);
+void physicalInput(HWND hwnd, Operation op, Object const& args, HWND destination);
 
 // 픽셀은 위에서 아래 순서로, 행 사이 패딩 없이 BGRA 4바이트씩 저장한다.
 struct Frame {

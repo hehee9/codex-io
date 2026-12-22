@@ -27,7 +27,8 @@ function _cleanup(exe) {
 }
 
 
-test('전용 창의 UI 자동화, 실제 입력, 화면 변화와 참조 만료', async t => {
+/** @description 실행별로 격리된 Windows 테스트 앱과 MCP 세션 준비 */
+async function _startFixture(t) {
   const exe = join(tmpdir(), `computer-io-${randomUUID()}.exe`);
   const compiler = join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
   execFileSync(compiler, ['/nologo', '/target:winexe', '/codepage:65001', `/out:${exe}`,
@@ -97,6 +98,40 @@ test('전용 창의 UI 자동화, 실제 입력, 화면 변화와 참조 만료'
   assert.ok(window, '테스트 창을 찾지 못했습니다.');
   assert.equal(window.app.toLowerCase(), exe.toLowerCase());
   assert.equal(window.title, `Computer IO Lab ${window.pid}`);
+  return { exe, window, _js, _read, _capture };
+}
+
+
+test('창 간 드래그: 만료된 도착 화면 거부, 실제 데이터 전달과 양쪽 입력 참조 만료', async t => {
+  const { window, _js, _read } = await _startFixture(t);
+  const peer = await _read('let peer = await launchFixture(win.pid); nodeRepl.write(peer)');
+  assert.ok(peer && peer.pid !== window.pid);
+  await _js(`
+    await sky.click({window:peer, target:{name:'Drop target'}});
+    await sky.click({window:win, target:{name:'Drag source'}});
+    await sky.wait_for({window:peer, target:{name:'Waiting for drop'}});
+    await sky.wait_for({window:win, target:{name:'Ready to drag'}});
+    await sky.activate_window({window:win});
+    let capture = async window => (await sky.get_window_state({window, emit:false})).screenshots[0];
+    let oldDrop = await capture(peer), drop = await capture(peer), source = await capture(win);
+    let drag = {
+      window:win, screenshotId:source.id, from_x:Math.floor(source.width/2), from_y:Math.floor(source.height/2),
+      to_window:peer, toScreenshotId:drop.id, to_x:Math.floor(drop.width/2), to_y:Math.floor(drop.height/2)
+    };
+  `);
+  await _js('await sky.drag({...drag, toScreenshotId:oldDrop.id})', 'STALE');
+  await _js('await sky.drag(drag)');
+  const received = await _read(`
+    nodeRepl.write(await sky.wait_for({window:peer, target:{name:'Received ' + win.pid}}))
+  `);
+  assert.equal(received.name, `Received ${window.pid}`);
+  await _js('await sky.click({window:win, screenshotId:source.id, x:drag.from_x, y:drag.from_y})', 'STALE');
+  await _js('await sky.click({window:peer, screenshotId:drop.id, x:drag.to_x, y:drag.to_y})', 'STALE');
+});
+
+
+test('전용 창의 UI 자동화, 실제 입력, 화면 변화와 참조 만료', async t => {
+  const { exe, window, _js, _read, _capture } = await _startFixture(t);
   assert.deepEqual(await _read('nodeRepl.write(await sky.get_window({id:win.id, app:win.app}))'), window);
   assert.equal(await _read(`
     nodeRepl.write((await sky.list_apps()).some(app => app.id === win.app && app.isRunning &&

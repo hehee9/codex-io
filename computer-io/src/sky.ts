@@ -79,7 +79,16 @@ const _schemas: Record<Operation, z.ZodType> = {
   type_text: z.strictObject({ ..._inWindow, text: z.string() }),
   press_key: z.strictObject({ ..._inWindow, key: _nonempty }),
   scroll: z.strictObject({ ..._inWindow, ..._point, scrollX: _int32, scrollY: _int32 }),
-  drag: z.strictObject({ ..._inWindow, from_x: _int32, from_y: _int32, to_x: _int32, to_y: _int32, screenshotId: _nonempty.optional() }),
+  drag: z.strictObject({
+    ..._inWindow,
+    from_x: _int32,
+    from_y: _int32,
+    to_x: _int32,
+    to_y: _int32,
+    screenshotId: _nonempty.optional(),
+    to_window: _window.optional(),
+    toScreenshotId: _nonempty.optional(),
+  }).refine(value => value.toScreenshotId === undefined || value.to_window !== undefined),
 };
 const _voidOperations = new Set<Operation>(['launch_app', 'activate_window', 'click', 'set_value', 'perform_secondary_action', 'type_text', 'press_key', 'scroll', 'drag']);
 
