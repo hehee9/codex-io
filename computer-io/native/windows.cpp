@@ -4,6 +4,7 @@
 #include <exception>
 #include <memory>
 #include <optional>
+#include <UIAutomation.h>
 
 namespace cio {
 namespace {
@@ -130,15 +131,29 @@ void activateWindow(HWND hwnd) {
     bool restored = IsIconic(hwnd) != FALSE;
     if (restored) ShowWindow(hwnd, SW_RESTORE);
     std::optional<BOOL> setForegroundWindow1Result;
+    std::optional<HRESULT> uiAutomationFocusResult;
     std::optional<BOOL> attachThreadInputResult;
     std::optional<BOOL> setForegroundWindow2Result;
     DWORD attachThreadInputError = 0;
     if (GetForegroundWindow() != hwnd) {
         setForegroundWindow1Result = SetForegroundWindow(hwnd);
     }
-    if ((!setForegroundWindow1Result || *setForegroundWindow1Result == FALSE) &&
+    if (setForegroundWindow1Result && *setForegroundWindow1Result == FALSE &&
         GetForegroundWindow() != hwnd) {
-        HWND foreground = GetForegroundWindow();
+        uiAutomationFocusResult = focusWindowRoot(hwnd);
+        if (uiAutomationFocusResult && SUCCEEDED(*uiAutomationFocusResult) &&
+            GetForegroundWindow() != hwnd) {
+            // UI Automation 성공 후에도 실제 전면 전환 반영이 잠시 늦을 수 있다.
+            ULONGLONG focusWaitStarted = GetTickCount64();
+            while (GetTickCount64() - focusWaitStarted < 250) {
+                if (GetForegroundWindow() == hwnd) break;
+                Sleep(10);
+            }
+        }
+    }
+    HWND foreground = GetForegroundWindow();
+    bool firstSetForegroundAccepted = setForegroundWindow1Result && *setForegroundWindow1Result != FALSE;
+    if (!firstSetForegroundAccepted && foreground != hwnd) {
         DWORD executorThread = GetCurrentThreadId();
         DWORD foregroundThread = foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
         if (foregroundThread && foregroundThread != executorThread) {
@@ -150,7 +165,7 @@ void activateWindow(HWND hwnd) {
             }
         }
     }
-    bool accepted = (setForegroundWindow1Result && *setForegroundWindow1Result != FALSE) ||
+    bool accepted = firstSetForegroundAccepted ||
         (setForegroundWindow2Result && *setForegroundWindow2Result != FALSE);
     if (accepted) {
         // 다른 프로세스의 창이 전면 전환 알림을 처리한 뒤 실제 포커스를 확인한다.
@@ -160,19 +175,23 @@ void activateWindow(HWND hwnd) {
     HWND foregroundAfter = GetForegroundWindow();
     if (foregroundAfter != hwnd) {
         std::wstring message = L"Failed to bring the window to the foreground.";
-        auto resultText = [](std::optional<BOOL> result) {
-            return result ? std::to_wstring(*result) : std::wstring(L"skipped");
+        auto resultText = [](auto result) {
+            return result ? std::to_wstring(static_cast<LONG>(*result)) : std::wstring(L"skipped");
         };
         message += L" target=" + std::to_wstring(reinterpret_cast<uintptr_t>(hwnd)) +
             L" foregroundBefore=" + std::to_wstring(reinterpret_cast<uintptr_t>(foregroundBefore)) +
             L" foregroundAfter=" + std::to_wstring(reinterpret_cast<uintptr_t>(foregroundAfter)) +
             L" SetForegroundWindow1=" + resultText(setForegroundWindow1Result) +
+            L" UIAutomationFocus=" + resultText(uiAutomationFocusResult) +
             L" AttachThreadInput=" + resultText(attachThreadInputResult);
         if (attachThreadInputResult && *attachThreadInputResult == FALSE) {
             message += L" AttachThreadInputError=" + std::to_wstring(attachThreadInputError);
         }
         message += L" SetForegroundWindow2=" + resultText(setForegroundWindow2Result);
-        throw Failure{L"BLOCKED", hstring(message), accepted || restored};
+        bool uiAutomationFocusMayHaveChanged = uiAutomationFocusResult &&
+            (SUCCEEDED(*uiAutomationFocusResult) ||
+                *uiAutomationFocusResult == static_cast<HRESULT>(UIA_E_TIMEOUT));
+        throw Failure{L"BLOCKED", hstring(message), accepted || restored || uiAutomationFocusMayHaveChanged};
     }
 }
 }

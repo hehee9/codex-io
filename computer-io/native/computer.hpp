@@ -33,6 +33,7 @@ HWND verifyWindow(Object const& ref);
 RECT windowBounds(HWND hwnd);
 JsonArray listWindows(bool includeTaskbar = false);
 void activateWindow(HWND hwnd);
+HRESULT focusWindowRoot(HWND hwnd);
 JsonArray listApps();
 void launchApp(hstring const& app);
 

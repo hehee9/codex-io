@@ -331,6 +331,17 @@ struct Subscription {
 };
 }
 
+HRESULT focusWindowRoot(HWND hwnd) {
+    com_ptr<IUIAutomation> api;
+    HRESULT hr = CoCreateInstance(__uuidof(CUIAutomation8), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(api.put()));
+    if (FAILED(hr)) return hr;
+
+    Element root;
+    hr = api->ElementFromHandle(hwnd, root.put());
+    if (FAILED(hr)) return hr;
+    return root->SetFocus();
+}
+
 void forgetElements(HWND hwnd) {
     if (hwnd) {
         observations.erase(hwnd);

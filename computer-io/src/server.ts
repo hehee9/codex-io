@@ -12,7 +12,7 @@ const siteSearchInstruction = [
   'Use the actual hostname or HTTP(S) URL for `domain`, not a display name, and the topic for `query`. Omit `include_screenshot` for text-only lookup. If given the exact document URL, open it directly.',
 ].join(' ');
 
-const server = new McpServer({ name: 'computer-io', version: '1.2.1' }, {
+const server = new McpServer({ name: 'computer-io', version: '1.2.2' }, {
   instructions: [
     siteSearchInstruction,
     'Use Computer IO by default when the user explicitly requests Windows UI control, including via an app mention. The user need not name the tool. Use js with the built-in sky API.',
