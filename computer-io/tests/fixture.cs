@@ -216,6 +216,17 @@ internal sealed class FixtureForm : Form
         Controls.Add(source);
         Controls.Add(target);
 
+        Button keys = new Button { Text = "Record keys", Location = new Point(398, 316), Size = run.Size };
+        int keyCount = 0;
+        keys.KeyDown += delegate(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.ControlKey || e.KeyCode == Keys.ShiftKey) return;
+            input.AppendText((e.Control ? "Ctrl+" : "") + (e.Shift ? "Shift+" : "") +
+                (e.Alt ? "Alt+" : "") + e.KeyValue.ToString("X2") + " ");
+            status.Text = "Keys " + (++keyCount).ToString();
+        };
+        Controls.Add(keys);
+
         _runTimer.Interval = 750;
         _runTimer.Tick += delegate(object sender, EventArgs e)
         {

@@ -1,6 +1,7 @@
 /** @description 전면 창의 포커스와 좌표를 확인한 뒤 키보드 또는 마우스 입력 전송 */
 #include "computer.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cwctype>
 #include <map>
@@ -83,17 +84,46 @@ INPUT _move(POINT point) {
     return _mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, 0, x, y);
 }
 
-WORD _keyCode(std::wstring const& name) {
-    if (name.size() == 1 && ((name[0] >= L'A' && name[0] <= L'Z') ||
-                             (name[0] >= L'0' && name[0] <= L'9'))) return static_cast<WORD>(name[0]);
+struct PhysicalKey {
+    wchar_t base;
+    wchar_t shifted;
+    WORD virtualKey;
+};
+
+struct KeyCode {
+    WORD virtualKey;
+    bool implicitShift;
+};
+
+constexpr std::array<PhysicalKey, 21> physicalKeys{{
+    {L';', L':', VK_OEM_1}, {L'\'', L'"', VK_OEM_7}, {L',', L'<', VK_OEM_COMMA},
+    {L'.', L'>', VK_OEM_PERIOD}, {L'/', L'?', VK_OEM_2}, {L'`', L'~', VK_OEM_3},
+    {L'[', L'{', VK_OEM_4}, {L'\\', L'|', VK_OEM_5}, {L']', L'}', VK_OEM_6},
+    {L'-', L'_', VK_OEM_MINUS}, {L'=', L'+', VK_OEM_PLUS},
+    {L'0', L')', static_cast<WORD>(L'0')}, {L'1', L'!', static_cast<WORD>(L'1')},
+    {L'2', L'@', static_cast<WORD>(L'2')}, {L'3', L'#', static_cast<WORD>(L'3')},
+    {L'4', L'$', static_cast<WORD>(L'4')}, {L'5', L'%', static_cast<WORD>(L'5')},
+    {L'6', L'^', static_cast<WORD>(L'6')}, {L'7', L'&', static_cast<WORD>(L'7')},
+    {L'8', L'*', static_cast<WORD>(L'8')}, {L'9', L'(', static_cast<WORD>(L'9')}
+}};
+
+KeyCode _keyCode(std::wstring const& name) {
+    if (name.size() == 1) {
+        wchar_t character = name[0];
+        auto found = std::find_if(physicalKeys.begin(), physicalKeys.end(), [character](PhysicalKey const& key) {
+            return key.base == character || key.shifted == character;
+        });
+        if (found != physicalKeys.end()) return {found->virtualKey, found->shifted == character};
+        if (character >= L'A' && character <= L'Z') return {static_cast<WORD>(character), false};
+    }
     if (name.size() >= 2 && name[0] == L'F') {
         int number = 0;
         for (size_t i = 1; i < name.size(); ++i) {
-            if (name[i] < L'0' || name[i] > L'9') return 0;
+            if (name[i] < L'0' || name[i] > L'9') return {};
             number = number * 10 + name[i] - L'0';
-            if (number > 24) return 0;
+            if (number > 24) return {};
         }
-        if (number >= 1) return static_cast<WORD>(VK_F1 + number - 1);
+        if (number >= 1) return {static_cast<WORD>(VK_F1 + number - 1), false};
     }
     static const std::map<std::wstring, WORD> keys{
         {L"ENTER", VK_RETURN}, {L"RETURN", VK_RETURN}, {L"TAB", VK_TAB},
@@ -104,7 +134,7 @@ WORD _keyCode(std::wstring const& name) {
         {L"UP", VK_UP}, {L"DOWN", VK_DOWN}
     };
     auto found = keys.find(name);
-    return found == keys.end() ? 0 : found->second;
+    return found == keys.end() ? KeyCode{} : KeyCode{found->second, false};
 }
 
 DWORD _keyFlags(WORD key) {
@@ -180,8 +210,13 @@ void physicalInput(HWND hwnd, Operation op, Object const& args, HWND destination
         std::wstring chord(args.GetNamedString(L"key"));
         std::transform(chord.begin(), chord.end(), chord.begin(), towupper);
         std::vector<WORD> modifiers;
+        KeyCode keyCode{};
         size_t start = 0;
         while (true) {
+            if (chord.size() - start == 1 && chord[start] == L'+') {
+                keyCode = _keyCode(L"+");
+                break;
+            }
             size_t end = chord.find(L'+', start);
             std::wstring part = chord.substr(start, end == std::wstring::npos ? end : end - start);
             WORD modifier = part == L"CTRL" ? VK_CONTROL : part == L"SHIFT" ? VK_SHIFT :
@@ -192,11 +227,16 @@ void physicalInput(HWND hwnd, Operation op, Object const& args, HWND destination
                 modifiers.push_back(modifier);
                 start = end + 1;
             } else {
-                mainKey = _keyCode(part);
-                if (!mainKey) throw Failure{L"INVALID_ARGUMENT", L"Unsupported key."};
+                keyCode = _keyCode(part);
+                if (!keyCode.virtualKey) throw Failure{L"INVALID_ARGUMENT", L"Unsupported key."};
                 break;
             }
         }
+        if (keyCode.implicitShift &&
+            std::find(modifiers.begin(), modifiers.end(), VK_SHIFT) == modifiers.end()) {
+            modifiers.push_back(VK_SHIFT);
+        }
+        mainKey = keyCode.virtualKey;
         for (WORD key : modifiers) inputs.push_back(_key(key, _keyFlags(key)));
         inputs.push_back(_key(mainKey, _keyFlags(mainKey)));
         inputs.push_back(_key(mainKey, _keyFlags(mainKey) | KEYEVENTF_KEYUP));

@@ -102,6 +102,39 @@ async function _startFixture(t) {
 }
 
 
+test('press_key: ASCII 기호와 단축키의 실제 키 코드 및 보조키', async t => {
+  const { _js, _read } = await _startFixture(t);
+  const cases = [
+    ['Ctrl+,', 'Ctrl+BC'], ['Ctrl+/', 'Ctrl+BF'], ['Ctrl++', 'Ctrl+Shift+BB'],
+    ['Shift+/', 'Shift+BF'], ['Shift+?', 'Shift+BF'],
+  ];
+  for (const [plain, shifted, vk] of [
+    ['`', '~', 'C0'], ['-', '_', 'BD'], ['=', '+', 'BB'], ['[', '{', 'DB'],
+    [']', '}', 'DD'], ['\\', '|', 'DC'], [';', ':', 'BA'], ["'", '"', 'DE'],
+    [',', '<', 'BC'], ['.', '>', 'BE'], ['/', '?', 'BF'],
+  ]) {
+    cases.push([plain, vk], [shifted, 'Shift+' + vk]);
+  }
+  for (const [digit, symbol] of [...')!@#$%^&*('].entries()) {
+    cases.push([symbol, 'Shift+' + (0x30 + digit).toString(16)]);
+  }
+
+  await _js(`
+    await sky.perform_secondary_action({window:win, target:{name:'Record keys'}, action:'Focus'});
+    await sky.activate_window({window:win});
+  `);
+  await _js("await sky.press_key({window:win, key:'Ctrl+'})", 'INVALID_ARGUMENT');
+  const received = await _read(`
+    for (const key of ${JSON.stringify(cases.map(([key]) => key))}) {
+      await sky.press_key({window:win, key});
+    }
+    await sky.wait_for({window:win, target:{name:'Keys ${cases.length}'}});
+    nodeRepl.write(await sky.wait_for({window:win, target:{name:'Input'}}))
+  `);
+  assert.deepEqual(received.value.trim().split(' '), cases.map(([, expected]) => expected));
+});
+
+
 test('창 간 드래그: 만료된 도착 화면 거부, 실제 데이터 전달과 양쪽 입력 참조 만료', async t => {
   const { window, _js, _read } = await _startFixture(t);
   const peer = await _read('let peer = await launchFixture(win.pid); nodeRepl.write(peer)');

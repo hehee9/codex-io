@@ -3,6 +3,7 @@
 #include <dwmapi.h>
 #include <exception>
 #include <memory>
+#include <optional>
 
 namespace cio {
 namespace {
@@ -125,26 +126,53 @@ JsonArray listWindows(bool includeTaskbar) {
 }
 
 void activateWindow(HWND hwnd) {
+    HWND foregroundBefore = GetForegroundWindow();
     bool restored = IsIconic(hwnd) != FALSE;
     if (restored) ShowWindow(hwnd, SW_RESTORE);
-    bool accepted = GetForegroundWindow() != hwnd && SetForegroundWindow(hwnd) != FALSE;
-    if (!accepted && GetForegroundWindow() != hwnd) {
+    std::optional<BOOL> setForegroundWindow1Result;
+    std::optional<BOOL> attachThreadInputResult;
+    std::optional<BOOL> setForegroundWindow2Result;
+    DWORD attachThreadInputError = 0;
+    if (GetForegroundWindow() != hwnd) {
+        setForegroundWindow1Result = SetForegroundWindow(hwnd);
+    }
+    if ((!setForegroundWindow1Result || *setForegroundWindow1Result == FALSE) &&
+        GetForegroundWindow() != hwnd) {
         HWND foreground = GetForegroundWindow();
         DWORD executorThread = GetCurrentThreadId();
         DWORD foregroundThread = foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
-        if (foregroundThread && foregroundThread != executorThread &&
-            AttachThreadInput(executorThread, foregroundThread, TRUE)) {
-            accepted = SetForegroundWindow(hwnd) != FALSE;
-            AttachThreadInput(executorThread, foregroundThread, FALSE);
+        if (foregroundThread && foregroundThread != executorThread) {
+            attachThreadInputResult = AttachThreadInput(executorThread, foregroundThread, TRUE);
+            if (*attachThreadInputResult == FALSE) attachThreadInputError = GetLastError();
+            if (*attachThreadInputResult != FALSE) {
+                setForegroundWindow2Result = SetForegroundWindow(hwnd);
+                AttachThreadInput(executorThread, foregroundThread, FALSE);
+            }
         }
     }
+    bool accepted = (setForegroundWindow1Result && *setForegroundWindow1Result != FALSE) ||
+        (setForegroundWindow2Result && *setForegroundWindow2Result != FALSE);
     if (accepted) {
         // 다른 프로세스의 창이 전면 전환 알림을 처리한 뒤 실제 포커스를 확인한다.
         DWORD_PTR result = 0;
         SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, 0, 5000, &result);
     }
-    if (GetForegroundWindow() != hwnd) {
-        throw Failure{L"BLOCKED", L"Failed to bring the window to the foreground.", accepted || restored};
+    HWND foregroundAfter = GetForegroundWindow();
+    if (foregroundAfter != hwnd) {
+        std::wstring message = L"Failed to bring the window to the foreground.";
+        auto resultText = [](std::optional<BOOL> result) {
+            return result ? std::to_wstring(*result) : std::wstring(L"skipped");
+        };
+        message += L" target=" + std::to_wstring(reinterpret_cast<uintptr_t>(hwnd)) +
+            L" foregroundBefore=" + std::to_wstring(reinterpret_cast<uintptr_t>(foregroundBefore)) +
+            L" foregroundAfter=" + std::to_wstring(reinterpret_cast<uintptr_t>(foregroundAfter)) +
+            L" SetForegroundWindow1=" + resultText(setForegroundWindow1Result) +
+            L" AttachThreadInput=" + resultText(attachThreadInputResult);
+        if (attachThreadInputResult && *attachThreadInputResult == FALSE) {
+            message += L" AttachThreadInputError=" + std::to_wstring(attachThreadInputError);
+        }
+        message += L" SetForegroundWindow2=" + resultText(setForegroundWindow2Result);
+        throw Failure{L"BLOCKED", hstring(message), accepted || restored};
     }
 }
 }
