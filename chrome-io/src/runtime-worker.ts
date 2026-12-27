@@ -1,7 +1,7 @@
 /** @description 하나의 Codex 스레드에 속한 브라우저 연결과 REPL 관리 */
 
 import { parentPort } from 'node:worker_threads';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import { createSession } from './session.js';
 import { Runtime } from './runtime.js';
 import type { Command } from './runtime-thread.js';

@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { Session, type Runtime as Inspector } from 'node:inspector/promises';
 import { types } from 'node:util';
 import { createContext, runInContext, type Context } from 'node:vm';
-import type { CallToolResult, RequestMeta } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult, RequestMeta } from '@modelcontextprotocol/server';
 import type { Output } from './contracts.js';
 import { createTabCapture } from './watch-capture.js';
 import type { WatchHandle, WatchOptions, WatchStatus } from '../../io-live/watch.mjs';

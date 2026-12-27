@@ -1,6 +1,6 @@
 {
   "name": "computer-io",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "type": "module",
   "main": "dist/server.js",
@@ -16,10 +16,11 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/server": "2.6.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@types/node": "^22.19.0",
     "esbuild": "^0.28.2",
     "typescript": "~5.9.3"

@@ -1,7 +1,7 @@
 /** @description 스레드별 요청 순서와 실행 기한 관리 */
 
 import { Worker } from 'node:worker_threads';
-import type { CallToolResult, RequestMeta } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult, RequestMeta } from '@modelcontextprotocol/server';
 import { lookupTransition } from '../../io-live/bridge.mjs';
 
 export type Command =
