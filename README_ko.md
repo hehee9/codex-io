@@ -72,6 +72,18 @@ codex plugin marketplace add .\chrome-io\codex
 codex plugin add chrome-io@chrome-io-local
 ```
 
+### 열린 Chrome 탭 멘션하기 (선택)
+
+**일반 실행:** Chrome IO를 설치한 뒤 Codex 데스크톱 앱의 입력창에서 `@`를 입력하고 **MCP 서버** 목록의 **Chrome IO Tabs**를 선택하세요. 최근 탭 3개가 표시됩니다. 제목이나 주소의 일부를 입력하면 열려 있는 전체 탭에서 검색할 수 있습니다. 이 방식에는 별도 실행기나 플러그인이 필요하지 않습니다.
+
+**바로 검색:** `@` 뒤에 곧바로 제목이나 주소를 입력하려면 Chrome IO 플러그인을 추가하세요. Codex 데스크톱 앱을 완전히 종료한 뒤 배포용 ZIP을 푼 폴더에서 다음 명령으로 실행합니다.
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy RemoteSigned -File .\Start-CodexIO.ps1 -ChromeIOTabs
+```
+
+이 옵션을 사용하면 `@` 목록에서 앱과 에이전트 사이에 **Chrome IO**가 표시됩니다. 검색어를 입력하면 일치하는 탭이 다른 검색 결과 아래에 나옵니다. 해당 실행에서만 Codex의 로컬 디버깅 포트를 열고 화면 변화 즉시 반영 기능도 함께 켭니다.
+
 <details>
 <summary>소스에서 직접 빌드하기</summary>
 

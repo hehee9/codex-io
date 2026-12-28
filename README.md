@@ -72,6 +72,18 @@ codex plugin marketplace add .\chrome-io\codex
 codex plugin add chrome-io@chrome-io-local
 ```
 
+### Mention an Open Chrome Tab (Optional)
+
+**Standard launch:** After installing Chrome IO, type `@` in Codex Desktop and select **Chrome IO Tabs** under **MCP servers**. Pick one of the three most recent tabs or type part of a title or URL to search all open tabs. No separate launcher or plugin is required.
+
+**Direct search:** To type a title or URL immediately after `@`, add the Chrome IO plugin and quit Codex Desktop completely. From the extracted release folder, start Codex with:
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy RemoteSigned -File .\Start-CodexIO.ps1 -ChromeIOTabs
+```
+
+The **Chrome IO** section appears between Apps and Agents in the `@` menu. Once you type a query, matching tabs appear below other results. This option opens a local Codex debugging port and enables immediate screen updates for this launch only.
+
 <details>
 <summary>Build from source</summary>
 

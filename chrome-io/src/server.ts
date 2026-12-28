@@ -3,6 +3,7 @@
 import { McpServer, type RequestMeta } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
+import { filterMentionTabs, listMentionTabs, tabMentionUri } from './mention-tabs.js';
 import { RuntimeThread } from './runtime-thread.js';
 
 const siteSearchInstructions = [
@@ -11,6 +12,7 @@ const siteSearchInstructions = [
   'The call prints the result automatically. Only a verified and kept result emits `kept:true`; no separate marking is needed. On `review`, inspect the returned temporary tab.',
   "Use a short session name in the user's language, starting with a relevant emoji.",
 ].join(' ');
+const mentionInstructions = 'For Chrome tab @mentions, pass the full `plugin://chrome-io@chrome-io-local?mention=tab-v1&...` or `mcp-resource://chrome_io/...` link unchanged to `cua.getTab({mention: link})`. If the tab is stale, do not substitute another tab.';
 const connection = Symbol('stdio');
 type Threads = Map<string | symbol, RuntimeThread>;
 const id = z.string().min(1);
@@ -60,9 +62,12 @@ function _thread(
 function _createServer() {
   const legacyThreads: Threads = new Map();
   const leases = new Map<string, Threads>();
-  const server = new McpServer({ name: 'chrome-io', version: '1.2.3' }, {
-    instructions: siteSearchInstructions,
-    capabilities: { extensions: { 'codex/connection-lease': {} } },
+  const server = new McpServer({ name: 'chrome-io', title: 'Chrome IO Tabs', version: '1.2.4' }, {
+    instructions: `${siteSearchInstructions} ${mentionInstructions}`,
+    capabilities: { extensions: {
+      'codex/connection-lease': {},
+      'openai/mentions': { searchTool: 'search_tabs', searchHint: 'Open Chrome tabs' },
+    } },
   });
   server.server.setRequestHandler('codex/connection/open', { params: leaseParams }, ({ leaseId }) => {
     if (leases.has(leaseId)) throw new Error('Connection lease already open');
@@ -77,10 +82,24 @@ function _createServer() {
     return {};
   });
 
+  server.registerTool('search_tabs', {
+    title: 'Open Chrome tabs',
+    description: 'Search open Chrome tabs for mentions.',
+    annotations: { readOnlyHint: true },
+    inputSchema: z.strictObject({ query: z.string() }),
+  }, async ({ query }) => ({
+    content: [],
+    structuredContent: {
+      items: filterMentionTabs(await listMentionTabs(), query).map(tab => ({
+        type: 'resource_link', name: tab.title || tab.url, description: tab.url, uri: tabMentionUri(tab),
+      })),
+    },
+  }));
   server.registerTool('js', {
     description: [
       'Persistent JavaScript environment for controlling Chrome.',
       siteSearchInstructions,
+      mentionInstructions,
       'Keep the tab the user is viewing and interact within that tab. Work on independent tabs in parallel, and combine permitted actions and completion checks in a single call until the next decision or approval is needed.',
       'Top-level await is supported. Use cua.getState() when you need a list of browsers and tabs. Use nodeRepl.write(value), await nodeRepl.emitImage(image), and await nodeRepl.emitAudio(dataUrl) to output results.',
       'If you know which result element to verify, call await tab.goto(url, {waitUntil:"commit"}), then wait for that element in the same call and read only what you need to verify it. commit alone is not a completion criterion. waitUntil supports commit, domcontentloaded, and load, and defaults to load. Wait for known conditions using an element or URL.',

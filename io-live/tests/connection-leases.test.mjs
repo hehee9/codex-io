@@ -54,6 +54,11 @@ async function _connect(t, project) {
     const discovery = await request('server/discover');
     assert.ok(discovery.supportedVersions.includes(version));
     assert.deepEqual(discovery.capabilities.extensions[extension], {});
+    if (project === 'chrome-io') {
+        assert.deepEqual(discovery.capabilities.extensions['openai/mentions'], {
+            searchTool: 'search_tabs', searchHint: 'Open Chrome tabs',
+        });
+    }
     return {
         rpc, send,
         open: leaseId => request('codex/connection/open', { leaseId }),
@@ -111,7 +116,12 @@ for (const project of ['chrome-io', 'computer-io']) {
         assert.equal(initialized.protocolVersion, protocolVersion);
         server.send({ method: 'notifications/initialized' });
         const { tools } = await server.rpc('tools/list', {});
-        const expected = project === 'chrome-io' ? ['js', 'js_reset', 'turn_ended'] : ['js', 'js_reset'];
+        if (project === 'chrome-io') {
+            assert.deepEqual(initialized.capabilities.extensions['openai/mentions'], {
+                searchTool: 'search_tabs', searchHint: 'Open Chrome tabs',
+            });
+        }
+        const expected = project === 'chrome-io' ? ['js', 'js_reset', 'search_tabs', 'turn_ended'] : ['js', 'js_reset'];
         assert.deepEqual(tools.map(tool => tool.name).sort(), expected);
         await server.shutdown();
     });

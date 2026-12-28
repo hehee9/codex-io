@@ -28,7 +28,7 @@ function _identity(meta?: RequestMeta) {
 
 /** @description stdio 연결별 MCP 서버와 상태 생성 */
 function _createServer() {
-  const server = new McpServer({ name: 'computer-io', version: '1.2.3' }, {
+  const server = new McpServer({ name: 'computer-io', version: '1.2.4' }, {
     capabilities: { extensions: { 'codex/connection-lease': {} } },
     instructions: [
       siteSearchInstruction,

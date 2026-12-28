@@ -6,6 +6,10 @@ import { createServer, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { connect, discover } from '../src/wire.js';
 import type { Wire } from '../src/contracts.js';
 
@@ -101,6 +105,73 @@ test('discover returns profile files and an empty list when the hosts directory 
     await writeFile(join(hostsDirectory, 'profile-a.json'), '{}');
 
     assert.deepEqual(await discover(), ['profile-a', 'profile-b']);
+  });
+});
+
+test('search_tabs 멘션은 같은 URL의 탭 중 선택한 프로필과 탭 ID에만 연결한다', async () => {
+  await withLocalAppData(async (hostsDirectory) => {
+    const url = 'https://example.com/view?q=a%2Bb&lang=ko#part';
+    const target = { id: 42, title: '선택한 문서', url };
+    const profiles = {
+      first: [{ id: 42, title: '다른 프로필', url }],
+      second: [{ id: 41, title: '다른 탭', url }, target],
+    };
+    const claims: { profileId: string; tabId: unknown }[] = [];
+    const pipes: Awaited<ReturnType<typeof createPipeServer>>[] = [];
+    const client = new Client({ name: 'chrome-io-test', version: '1' });
+    try {
+      for (const [profileId, tabs] of Object.entries(profiles)) {
+        const pipe = await createPipeServer(socket => {
+          readRequests(socket, ({ id, method, params }) => {
+            if (method === 'tabs.attach') {
+              // 실제 디버거 대신 연결 요청의 프로필과 탭 ID만 기록
+              claims.push({ profileId, tabId: params.tabId });
+              socket.write(writeFrame({ id, error: 'test stopped at tabs.attach' }));
+            } else {
+              socket.write(writeFrame({ id, result: method === 'tabs.list' ? tabs : null }));
+            }
+          });
+        });
+        pipes.push(pipe);
+        await writeProfileConfig(hostsDirectory, profileId, pipe.path);
+      }
+      await client.connect(new StdioClientTransport({
+        command: process.execPath,
+        args: ['--import', 'tsx', fileURLToPath(new URL('../src/server.ts', import.meta.url))],
+        env: { LOCALAPPDATA: process.env.LOCALAPPDATA! },
+      }));
+      const call = (name: string, args: Record<string, string>) =>
+        client.request({ method: 'tools/call', params: { name, arguments: args } }, CallToolResultSchema);
+      const search = await call('search_tabs', { query: '선택한' });
+      const items = search.structuredContent?.items;
+      assert.ok(Array.isArray(items));
+      assert.equal(items.length, 1);
+      const { uri } = items[0];
+      assert.deepEqual(items[0], { type: 'resource_link', name: target.title, description: url, uri });
+      assert.match(uri, /^plugin:\/\/chrome-io@chrome-io-local\?/);
+      assert.deepEqual(claims, []);
+
+      const select = async (mention: string, expected: RegExp) => {
+        const result = await call('js', { code: `await cua.getTab({mention: ${JSON.stringify(mention)}})` });
+        assert.equal(result.isError, true);
+        assert.equal(result.content[0].type, 'text');
+        assert.match(result.content[0].text, expected);
+      };
+      const wrapped = `mcp-resource://chrome_io/${encodeURIComponent(uri)}`;
+      target.title = '바뀐 문서 제목';
+      await select(uri, /test stopped at tabs\.attach/);
+      await select(wrapped, /test stopped at tabs\.attach/);
+      await select(wrapped.replace('chrome_io', 'other'), /Invalid Chrome tab reference/);
+      target.url = 'https://example.com/another';
+      await select(uri, /Could not find the requested tab/);
+      assert.deepEqual(claims, [
+        { profileId: 'second', tabId: 42 },
+        { profileId: 'second', tabId: 42 },
+      ]);
+    } finally {
+      await client.close();
+      await Promise.all(pipes.map(pipe => pipe.close()));
+    }
   });
 });
 

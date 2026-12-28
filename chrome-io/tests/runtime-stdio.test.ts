@@ -33,7 +33,15 @@ test('실제 stdio 연결에서 스레드 격리, 턴 종료, 초기화와 강�
   const other = { threadId: 'b', 'x-codex-turn-metadata': { thread_id: 'b', session_id: 'root', turn_id: '2', parent_thread_id: 'a' } };
   const text = (value: string) => ({ content: [{ type: 'text', text: value }] });
 
-  assert.deepEqual((await client.listTools()).tools.map(tool => tool.name).sort(), ['js', 'js_reset', 'turn_ended']);
+  assert.deepEqual(client.getServerCapabilities()?.extensions?.['openai/mentions'], {
+    searchTool: 'search_tabs', searchHint: 'Open Chrome tabs',
+  });
+  assert.equal(client.getServerVersion()?.title, 'Chrome IO Tabs');
+  const tools = (await client.listTools()).tools;
+  assert.deepEqual(tools.map(tool => tool.name).sort(), ['js', 'js_reset', 'search_tabs', 'turn_ended']);
+  assert.equal(tools.find(tool => tool.name === 'search_tabs')?.annotations?.readOnlyHint, true);
+  assert.equal(tools.find(tool => tool.name === 'search_tabs')?.title, 'Open Chrome tabs');
+  assert.deepEqual(await call('search_tabs', { query: '' }), { content: [], structuredContent: { items: [] } });
   assert.deepEqual(await js('console.log("stdio"); let n = 7; await cua.getState()', first),
     text('{"apps":[],"browsers":[]}'));
   assert.deepEqual(await js('nodeRepl.write(typeof n)', other), text('undefined'));

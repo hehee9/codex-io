@@ -7,6 +7,8 @@ $destination = Join-Path $root 'dist\codex-io-windows-x64.zip'
 $runtimeFiles = @(
     'io-live/bridge.d.mts',
     'io-live/bridge.mjs',
+    'io-live/chrome-mentions.mjs',
+    'io-live/chrome-tabs.mjs',
     'io-live/desktop.mjs',
     'io-live/document-match.d.mts',
     'io-live/document-match.mjs',

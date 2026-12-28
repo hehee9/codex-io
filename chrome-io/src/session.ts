@@ -311,12 +311,19 @@ export function createSession(output: Output) {
         matches = t => t.url === url;
       } else {
         const mention = new URL(ref.mention);
-        const query = mention.searchParams;
+        const isWrappedReference = mention.protocol === 'mcp-resource:';
+        let reference = mention;
+        if (isWrappedReference) {
+          if (mention.hostname !== 'chrome_io') throw new Error('Invalid Chrome tab reference.');
+          reference = new URL(decodeURIComponent(mention.pathname.slice(1)));
+        }
+        const query = reference.searchParams;
         id = query.get('browserId') ?? undefined;
-        if (mention.protocol !== 'plugin:' || query.get('mention') !== 'tab-v1' || !id || id === 'chrome') {
+        const isChromeIOReference = reference.username === 'chrome-io' && reference.hostname === 'chrome-io-local';
+        if (reference.protocol !== 'plugin:' || query.get('mention') !== 'tab-v1' || !id || id === 'chrome' ||
+            (isWrappedReference && !isChromeIOReference)) {
           throw new Error('Invalid Chrome tab reference.');
         }
-        const isChromeIOReference = mention.username === 'chrome-io' && mention.hostname === 'chrome-io-local';
         // Chrome IO 탭은 프로필, 네이티브 ID, 정확한 주소로 식별해 변경되는 제목은 비교하지 않습니다.
         matches = t => String(t.id) === query.get('tabId') && t.url === query.get('url') &&
           (isChromeIOReference || t.title === query.get('title'));
