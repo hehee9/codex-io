@@ -26,9 +26,10 @@ function _attachTarget(target) {
     socket.addEventListener('open', () => {
         for (const command of [
             { id: 1, method: 'Page.enable' },
-            { id: 2, method: 'Runtime.addBinding', params: { name: binding } },
-            { id: 3, method: 'Page.addScriptToEvaluateOnNewDocument', params: { source: script } },
-            { id: 4, method: 'Runtime.evaluate', params: { expression: script } },
+            { id: 2, method: 'Runtime.enable' },
+            { id: 3, method: 'Runtime.addBinding', params: { name: binding } },
+            { id: 4, method: 'Page.addScriptToEvaluateOnNewDocument', params: { source: script } },
+            { id: 5, method: 'Runtime.evaluate', params: { expression: script } },
         ]) socket.send(JSON.stringify(command));
     });
     socket.addEventListener('message', (event) => {

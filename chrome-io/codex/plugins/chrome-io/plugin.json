@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "chrome-io",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Reads and controls tabs in your signed-in Chrome using chrome_io installed on this PC.",
   "keywords": ["chrome", "chrome_io", "chromeio", "크롬", "브라우저"],
   "extensions": {

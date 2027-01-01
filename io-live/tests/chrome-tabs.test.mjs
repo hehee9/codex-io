@@ -94,14 +94,15 @@ test('Codex 대상 연결, 탭 응답, 재연결과 프로세스 종료', async 
         assert.equal(sockets.length, 1);
         sockets[0].emit('open');
         assert.deepEqual(sockets[0].sent.map((command) => command.method), [
-            'Page.enable', 'Runtime.addBinding', 'Page.addScriptToEvaluateOnNewDocument', 'Runtime.evaluate',
+            'Page.enable', 'Runtime.enable', 'Runtime.addBinding', 'Page.addScriptToEvaluateOnNewDocument', 'Runtime.evaluate',
         ]);
-        assert.match(sockets[0].sent[2].params.source, /location\.origin === "app:\/\/-" && window === window\.top/);
-        assert.ok(sockets[0].sent[2].params.source.includes(filterMentionTabs.toString()));
-        assert.ok(sockets[0].sent[2].params.source.includes(tabMentionUri.toString()));
+        assert.deepEqual(sockets[0].sent.map((command) => command.id), [1, 2, 3, 4, 5]);
+        assert.match(sockets[0].sent[3].params.source, /location\.origin === "app:\/\/-" && window === window\.top/);
+        assert.ok(sockets[0].sent[3].params.source.includes(filterMentionTabs.toString()));
+        assert.ok(sockets[0].sent[3].params.source.includes(tabMentionUri.toString()));
         const window = {};
         window.top = window;
-        runInNewContext(sockets[0].sent[2].params.source, { location: { origin: 'app://-' }, window, URLSearchParams });
+        runInNewContext(sockets[0].sent[3].params.source, { location: { origin: 'app://-' }, window, URLSearchParams });
         assert.equal(window.binding, '__codexChromeIOTabsSignal');
         const requestId = '01234567-89ab-cdef-0123-456789abcdef';
         sockets[0].emit('message', { data: JSON.stringify({
@@ -118,7 +119,7 @@ test('Codex 대상 연결, 탭 응답, 재연결과 프로세스 종료', async 
                 { browserId: 'profile', tabId: '4', title: 'A', url: 'https://example.com', lastAccessed: 5 },
             ],
         };
-        assert.ok(sockets[0].sent[4].params.expression.includes(JSON.stringify(expected)));
+        assert.ok(sockets[0].sent[5].params.expression.includes(JSON.stringify(expected)));
         const extraTabs = [
             ...expected.tabs,
             { browserId: 'profile', tabId: '8', title: 'Another', url: 'https://other.example', lastAccessed: 2 },

@@ -56,6 +56,10 @@ export async function installChromeMentions(tabsBinding, filterMentionTabs, tabM
     const _ChromeIOList = ({ listType, ...props }) => {
         const [tabs, setTabs] = React.useState(null);
         React.useEffect(() => {
+            if (typeof window[tabsBinding] !== 'function') {
+                setTabs([]);
+                return;
+            }
             const requestId = crypto.randomUUID();
             const _receive = ({ detail }) => {
                 if (detail.requestId === requestId) {

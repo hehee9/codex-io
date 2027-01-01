@@ -62,7 +62,7 @@ function _thread(
 function _createServer() {
   const legacyThreads: Threads = new Map();
   const leases = new Map<string, Threads>();
-  const server = new McpServer({ name: 'chrome-io', title: 'Chrome IO Tabs', version: '1.2.4' }, {
+  const server = new McpServer({ name: 'chrome-io', title: 'Chrome IO Tabs', version: '1.2.5' }, {
     instructions: `${siteSearchInstructions} ${mentionInstructions}`,
     capabilities: { extensions: {
       'codex/connection-lease': {},
